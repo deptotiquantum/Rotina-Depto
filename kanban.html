@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kanban da Equipe</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --col-bg: #eaedf5;
+    --card-bg: #ffffff;
+    --text: #2c3040;
+    --muted: #7a8096;
+    --border: #dfe3ee;
+    --accent: #6c7bf0;
+    --alta: #f26d6d;
+    --media: #f2b04f;
+    --baixa: #4fbf7a;
+    --shadow: 0 2px 8px rgba(30, 34, 60, 0.08);
+    --shadow-hover: 0 6px 18px rgba(30, 34, 60, 0.14);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  header {
+    padding: 1.5rem 1.5rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+
+  header h1 {
+    font-size: 1.6rem;
+    margin: 0;
+    font-weight: 700;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+  }
+
+  .user-pill {
+    font-size: 0.82rem;
+    color: var(--muted);
+    background: #eceef7;
+    padding: 0.4rem 0.8rem;
+    border-radius: 999px;
+  }
+
+  .btn-new {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 0.7rem 1.3rem;
+    border-radius: 10px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .btn-new:hover { transform: translateY(-1px); box-shadow: var(--shadow-hover); }
+
+  .btn-logout {
+    background: none;
+    border: 1.5px solid var(--border);
+    color: var(--muted);
+    padding: 0.55rem 0.9rem;
+    border-radius: 10px;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    padding: 0 1.5rem 2rem;
+    align-items: start;
+  }
+
+  @media (max-width: 800px) {
+    .board { grid-template-columns: 1fr; }
+  }
+
+  .column {
+    background: var(--col-bg);
+    border-radius: 14px;
+    padding: 1rem;
+    min-height: 200px;
+  }
+
+  .column-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.8rem;
+  }
+
+  .column-title {
+    font-weight: 700;
+    font-size: 1rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+  }
+
+  .count {
+    background: #dcdff2;
+    color: var(--accent);
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+  }
+
+  .card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    min-height: 60px;
+  }
+
+  .card-list.drag-over {
+    background: rgba(108, 123, 240, 0.08);
+    border-radius: 10px;
+    outline: 2px dashed var(--accent);
+    outline-offset: 4px;
+  }
+
+  .card {
+    background: var(--card-bg);
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+    box-shadow: var(--shadow);
+    cursor: grab;
+    border-left: 4px solid var(--accent);
+    transition: box-shadow 0.15s, transform 0.15s, opacity 0.15s;
+  }
+  .card:hover { box-shadow: var(--shadow-hover); transform: translateY(-1px); }
+  .card.dragging { opacity: 0.4; }
+
+  .card.prio-alta { border-left-color: var(--alta); }
+  .card.prio-media { border-left-color: var(--media); }
+  .card.prio-baixa { border-left-color: var(--baixa); }
+
+  .card-title {
+    font-weight: 600;
+    font-size: 0.98rem;
+    margin-bottom: 0.5rem;
+    word-break: break-word;
+  }
+
+  .card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  .badge {
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.72rem;
+  }
+  .badge.prio-alta { background: rgba(242,109,109,0.15); color: #c94848; }
+  .badge.prio-media { background: rgba(242,176,79,0.18); color: #a3720b; }
+  .badge.prio-baixa { background: rgba(79,191,122,0.16); color: #2f8b56; }
+
+  .assignee {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .avatar {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.65rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .due {
+    margin-left: auto;
+  }
+  .due.overdue { color: var(--alta); font-weight: 700; }
+
+  .empty-hint {
+    color: var(--muted);
+    font-size: 0.85rem;
+    text-align: center;
+    padding: 1rem 0.5rem;
+    border: 2px dashed var(--border);
+    border-radius: 10px;
+  }
+
+  /* Modal genérico */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 22, 35, 0.5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    z-index: 100;
+  }
+  .overlay.open { display: flex; }
+
+  .modal {
+    background: #fff;
+    border-radius: 16px;
+    padding: 1.6rem;
+    width: 100%;
+    max-width: 420px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+  }
+
+  .modal h2 {
+    margin: 0 0 1.2rem;
+    font-size: 1.2rem;
+  }
+
+  .field { margin-bottom: 1rem; }
+  .field label {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 0.35rem;
+  }
+  .field input, .field select {
+    width: 100%;
+    padding: 0.6rem 0.7rem;
+    border: 1.5px solid var(--border);
+    border-radius: 9px;
+    font-size: 0.95rem;
+    font-family: inherit;
+    background: #fbfbfe;
+    color: var(--text);
+  }
+  .field input:focus, .field select:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .modal-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 1.4rem;
+    gap: 0.6rem;
+  }
+
+  .btn {
+    padding: 0.6rem 1.1rem;
+    border-radius: 9px;
+    border: none;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-secondary { background: #eceef7; color: var(--text); }
+  .btn-danger { background: rgba(242,109,109,0.12); color: #c94848; }
+  .btn-primary:disabled { opacity: 0.6; cursor: default; }
+
+  .modal-actions-right {
+    display: flex;
+    gap: 0.6rem;
+  }
+
+  .error-msg {
+    color: #c94848;
+    font-size: 0.82rem;
+    margin-top: 0.6rem;
+    min-height: 1.1em;
+  }
+
+  /* Tela de login */
+  #loginScreen {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    z-index: 200;
+  }
+  .login-box {
+    background: #fff;
+    border-radius: 16px;
+    padding: 2rem 1.8rem;
+    width: 100%;
+    max-width: 380px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.12);
+    text-align: center;
+  }
+  .login-box h1 {
+    font-size: 1.4rem;
+    margin: 0 0 0.3rem;
+  }
+  .login-box p.sub {
+    color: var(--muted);
+    font-size: 0.88rem;
+    margin: 0 0 1.4rem;
+  }
+  .login-box .field { text-align: left; }
+
+  #appRoot { display: none; }
+
+  #loadingMsg {
+    text-align: center;
+    color: var(--muted);
+    padding: 2rem;
+  }
+</style>
+</head>
+<body>
+
+<!-- TELA DE LOGIN -->
+<div id="loginScreen">
+  <div class="login-box">
+    <h1>Kanban da Equipe</h1>
+    <p class="sub">Entre com o e-mail e senha que você recebeu da equipe.</p>
+
+    <div class="field">
+      <label for="loginEmail">E-mail</label>
+      <input type="email" id="loginEmail" placeholder="voce@empresa.com">
+    </div>
+    <div class="field">
+      <label for="loginSenha">Senha</label>
+      <input type="password" id="loginSenha" placeholder="••••••••">
+    </div>
+
+    <button class="btn btn-primary" id="btnLogin" style="width:100%;">Entrar</button>
+    <div class="error-msg" id="loginError"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="appRoot">
+  <header>
+    <h1>Kanban da Equipe</h1>
+    <div class="header-actions">
+      <span class="user-pill" id="userPill"></span>
+      <button class="btn-new" id="btnNovo">+ Nova demanda</button>
+      <button class="btn-logout" id="btnLogout">Sair</button>
+    </div>
+  </header>
+
+  <div id="loadingMsg">Carregando quadro...</div>
+
+  <div class="board" id="board" style="display:none;">
+    <div class="column" data-status="a-fazer">
+      <div class="column-header">
+        <span class="column-title">A fazer</span>
+        <span class="count" id="count-a-fazer">0</span>
+      </div>
+      <div class="card-list" id="list-a-fazer" data-status="a-fazer"></div>
+    </div>
+
+    <div class="column" data-status="fazendo">
+      <div class="column-header">
+        <span class="column-title">Fazendo</span>
+        <span class="count" id="count-fazendo">0</span>
+      </div>
+      <div class="card-list" id="list-fazendo" data-status="fazendo"></div>
+    </div>
+
+    <div class="column" data-status="concluido">
+      <div class="column-header">
+        <span class="column-title">Concluído</span>
+        <span class="count" id="count-concluido">0</span>
+      </div>
+      <div class="card-list" id="list-concluido" data-status="concluido"></div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="modalTitle">Nova demanda</h2>
+    <input type="hidden" id="cardId">
+
+    <div class="field">
+      <label for="titulo">Título da demanda</label>
+      <input type="text" id="titulo" placeholder="Ex: Ajustar layout do relatório">
+    </div>
+
+    <div class="field">
+      <label for="responsavel">Responsável</label>
+      <input type="text" id="responsavel" placeholder="Nome da pessoa" list="listaResponsaveis">
+      <datalist id="listaResponsaveis"></datalist>
+    </div>
+
+    <div class="field">
+      <label for="prioridade">Prioridade</label>
+      <select id="prioridade">
+        <option value="alta">Alta</option>
+        <option value="media" selected>Média</option>
+        <option value="baixa">Baixa</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="prazo">Prazo</label>
+      <input type="date" id="prazo">
+    </div>
+
+    <div class="field">
+      <label for="status">Coluna</label>
+      <select id="status">
+        <option value="a-fazer">A fazer</option>
+        <option value="fazendo">Fazendo</option>
+        <option value="concluido">Concluído</option>
+      </select>
+    </div>
+
+    <div class="error-msg" id="formError"></div>
+
+    <div class="modal-actions">
+      <button class="btn btn-danger" id="btnExcluir" style="display:none;">Excluir</button>
+      <div class="modal-actions-right">
+        <button class="btn btn-secondary" id="btnCancelar">Cancelar</button>
+        <button class="btn btn-primary" id="btnSalvar">Salvar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Biblioteca oficial do Supabase (carregada de um CDN público) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+  // ======================================================================
+  // CONFIGURAÇÃO DO SUPABASE
+  // Troque os dois valores abaixo pelos dados do SEU projeto Supabase.
+  // A "anon key" é uma chave PÚBLICA por design — pode ficar aqui no
+  // código sem problema. A proteção de verdade é feita pelo login +
+  // pelas regras de segurança (RLS) configuradas no banco.
+  // Veja o passo a passo que a Claude te enviou para saber onde pegar
+  // esses valores.
+  // ======================================================================
+  const SUPABASE_URL = 'https://kbcwobagsmwiuwvwpewx.supabase.co/rest/v1/';
+  const SUPABASE_ANON_KEY = 'COLE_AQUI_A_SUA_SUPABASE_ANON_KEY';
+
+  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  let cards = [];
+  let draggingId = null;
+  let realtimeChannel = null;
+
+  // ---------- Elementos ----------
+  const loginScreen = document.getElementById('loginScreen');
+  const appRoot = document.getElementById('appRoot');
+  const loadingMsg = document.getElementById('loadingMsg');
+  const boardEl = document.getElementById('board');
+  const userPill = document.getElementById('userPill');
+
+  // ---------- Autenticação ----------
+  document.getElementById('btnLogin').addEventListener('click', fazerLogin);
+  document.getElementById('loginSenha').addEventListener('keydown', e => {
+    if (e.key === 'Enter') fazerLogin();
+  });
+
+  async function fazerLogin() {
+    const email = document.getElementById('loginEmail').value.trim();
+    const senha = document.getElementById('loginSenha').value;
+    const erroEl = document.getElementById('loginError');
+    erroEl.textContent = '';
+
+    if (!email || !senha) {
+      erroEl.textContent = 'Preencha e-mail e senha.';
+      return;
+    }
+
+    const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
+    if (error) {
+      erroEl.textContent = 'E-mail ou senha inválidos.';
+      return;
+    }
+    // onAuthStateChange cuida de mostrar o app
+  }
+
+  document.getElementById('btnLogout').addEventListener('click', async () => {
+    await supabase.auth.signOut();
+  });
+
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (session) {
+      mostrarApp(session);
+    } else {
+      mostrarLogin();
+    }
+  });
+
+  function mostrarLogin() {
+    if (realtimeChannel) {
+      supabase.removeChannel(realtimeChannel);
+      realtimeChannel = null;
+    }
+    loginScreen.style.display = 'flex';
+    appRoot.style.display = 'none';
+    document.getElementById('loginSenha').value = '';
+  }
+
+  async function mostrarApp(session) {
+    loginScreen.style.display = 'none';
+    appRoot.style.display = 'block';
+    userPill.textContent = session.user.email;
+
+    await carregarCards();
+    inscreverRealtime();
+  }
+
+  // ---------- Dados (Supabase) ----------
+  async function carregarCards() {
+    loadingMsg.style.display = 'block';
+    boardEl.style.display = 'none';
+
+    const { data, error } = await supabase
+      .from('cards')
+      .select('*')
+      .order('criado_em', { ascending: true });
+
+    if (error) {
+      loadingMsg.textContent = 'Erro ao carregar o quadro: ' + error.message;
+      return;
+    }
+
+    cards = data;
+    loadingMsg.style.display = 'none';
+    boardEl.style.display = 'grid';
+    render();
+  }
+
+  function inscreverRealtime() {
+    if (realtimeChannel) return;
+    realtimeChannel = supabase
+      .channel('cards-mudancas')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'cards' }, () => {
+        carregarCards();
+      })
+      .subscribe();
+  }
+
+  async function criarCard(dados) {
+    const { error } = await supabase.from('cards').insert(dados);
+    if (error) throw error;
+  }
+
+  async function atualizarCard(id, dados) {
+    const { error } = await supabase.from('cards').update(dados).eq('id', id);
+    if (error) throw error;
+  }
+
+  async function excluirCard(id) {
+    const { error } = await supabase.from('cards').delete().eq('id', id);
+    if (error) throw error;
+  }
+
+  // ---------- Helpers de exibição ----------
+  function initials(name) {
+    if (!name) return '?';
+    const parts = name.trim().split(/\s+/);
+    return parts.length === 1
+      ? parts[0].slice(0, 2).toUpperCase()
+      : (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  function formatDate(iso) {
+    if (!iso) return '';
+    const [y, m, d] = iso.split('-');
+    return `${d}/${m}/${y}`;
+  }
+
+  function isOverdue(iso, status) {
+    if (!iso || status === 'concluido') return false;
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    return new Date(iso + 'T00:00:00') < today;
+  }
+
+  const prioLabel = { alta: 'Alta', media: 'Média', baixa: 'Baixa' };
+
+  function render() {
+    const statuses = ['a-fazer', 'fazendo', 'concluido'];
+    statuses.forEach(st => {
+      const list = document.getElementById('list-' + st);
+      list.innerHTML = '';
+      const items = cards.filter(c => c.status === st);
+      document.getElementById('count-' + st).textContent = items.length;
+
+      if (items.length === 0) {
+        const hint = document.createElement('div');
+        hint.className = 'empty-hint';
+        hint.textContent = 'Arraste um card para cá';
+        list.appendChild(hint);
+      }
+
+      items.forEach(card => list.appendChild(renderCard(card)));
+    });
+
+    const dl = document.getElementById('listaResponsaveis');
+    const nomes = [...new Set(cards.map(c => c.responsavel).filter(Boolean))];
+    dl.innerHTML = nomes.map(n => `<option value="${escapeHtml(n)}">`).join('');
+  }
+
+  function renderCard(card) {
+    const el = document.createElement('div');
+    el.className = `card prio-${card.prioridade}`;
+    el.draggable = true;
+    el.dataset.id = card.id;
+
+    const overdue = isOverdue(card.prazo, card.status);
+
+    el.innerHTML = `
+      <div class="card-title">${escapeHtml(card.titulo)}</div>
+      <div class="card-meta">
+        <span class="assignee">
+          <span class="avatar">${initials(card.responsavel)}</span>
+          ${escapeHtml(card.responsavel || 'Sem responsável')}
+        </span>
+        <span class="badge prio-${card.prioridade}">${prioLabel[card.prioridade]}</span>
+        ${card.prazo ? `<span class="due ${overdue ? 'overdue' : ''}">${formatDate(card.prazo)}</span>` : ''}
+      </div>
+    `;
+
+    el.addEventListener('click', () => openModal(card));
+
+    el.addEventListener('dragstart', () => {
+      draggingId = card.id;
+      el.classList.add('dragging');
+    });
+    el.addEventListener('dragend', () => {
+      draggingId = null;
+      el.classList.remove('dragging');
+    });
+
+    return el;
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str ?? '';
+    return div.innerHTML;
+  }
+
+  // ---------- Drag & drop ----------
+  document.querySelectorAll('.card-list').forEach(list => {
+    list.addEventListener('dragover', e => {
+      e.preventDefault();
+      list.classList.add('drag-over');
+    });
+    list.addEventListener('dragleave', () => {
+      list.classList.remove('drag-over');
+    });
+    list.addEventListener('drop', async e => {
+      e.preventDefault();
+      list.classList.remove('drag-over');
+      if (!draggingId) return;
+      const novoStatus = list.dataset.status;
+      const card = cards.find(c => c.id === draggingId);
+      if (card && card.status !== novoStatus) {
+        card.status = novoStatus; // atualização otimista na tela
+        render();
+        try {
+          await atualizarCard(card.id, { status: novoStatus });
+        } catch (err) {
+          alert('Não foi possível mover o card: ' + err.message);
+          carregarCards();
+        }
+      }
+    });
+  });
+
+  // ---------- Modal de card ----------
+  const overlay = document.getElementById('overlay');
+  const modalTitle = document.getElementById('modalTitle');
+  const btnExcluir = document.getElementById('btnExcluir');
+
+  function openModal(card) {
+    document.getElementById('cardId').value = card ? card.id : '';
+    document.getElementById('titulo').value = card ? card.titulo : '';
+    document.getElementById('responsavel').value = card ? card.responsavel : '';
+    document.getElementById('prioridade').value = card ? card.prioridade : 'media';
+    document.getElementById('prazo').value = card ? (card.prazo || '') : '';
+    document.getElementById('status').value = card ? card.status : 'a-fazer';
+    document.getElementById('formError').textContent = '';
+
+    modalTitle.textContent = card ? 'Editar demanda' : 'Nova demanda';
+    btnExcluir.style.display = card ? 'inline-block' : 'none';
+
+    overlay.classList.add('open');
+    document.getElementById('titulo').focus();
+  }
+
+  function closeModal() {
+    overlay.classList.remove('open');
+  }
+
+  document.getElementById('btnNovo').addEventListener('click', () => openModal(null));
+  document.getElementById('btnCancelar').addEventListener('click', closeModal);
+  overlay.addEventListener('click', e => { if (e.target === overlay) closeModal(); });
+
+  document.getElementById('btnSalvar').addEventListener('click', async () => {
+    const id = document.getElementById('cardId').value;
+    const titulo = document.getElementById('titulo').value.trim();
+    const erroEl = document.getElementById('formError');
+    erroEl.textContent = '';
+
+    if (!titulo) {
+      document.getElementById('titulo').focus();
+      return;
+    }
+
+    const dados = {
+      titulo,
+      responsavel: document.getElementById('responsavel').value.trim(),
+      prioridade: document.getElementById('prioridade').value,
+      prazo: document.getElementById('prazo').value || null,
+      status: document.getElementById('status').value
+    };
+
+    const btnSalvar = document.getElementById('btnSalvar');
+    btnSalvar.disabled = true;
+    try {
+      if (id) {
+        await atualizarCard(id, dados);
+      } else {
+        await criarCard(dados);
+      }
+      closeModal();
+      await carregarCards();
+    } catch (err) {
+      erroEl.textContent = 'Erro ao salvar: ' + err.message;
+    } finally {
+      btnSalvar.disabled = false;
+    }
+  });
+
+  btnExcluir.addEventListener('click', async () => {
+    const id = document.getElementById('cardId').value;
+    if (!confirm('Tem certeza que quer excluir esse card?')) return;
+    try {
+      await excluirCard(id);
+      closeModal();
+      await carregarCards();
+    } catch (err) {
+      document.getElementById('formError').textContent = 'Erro ao excluir: ' + err.message;
+    }
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && overlay.classList.contains('open')) closeModal();
+  });
+
+  // ---------- Início ----------
+  (async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session) {
+      mostrarApp(session);
+    } else {
+      mostrarLogin();
+    }
+  })();
+</script>
+
+</body>
+</html>
