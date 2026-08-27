@@ -541,7 +541,7 @@
     loadingMsg.style.display = 'block';
     boardEl.style.display = 'none';
 
-    const { data, error } = await supabase
+    const { data, error } = await supabaseClient
       .from('cards')
       .select('*')
       .order('criado_em', { ascending: true });
@@ -559,7 +559,7 @@
 
   function inscreverRealtime() {
     if (realtimeChannel) return;
-    realtimeChannel = supabase
+    realtimeChannel = supabaseClient
       .channel('cards-mudancas')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'cards' }, () => {
         carregarCards();
